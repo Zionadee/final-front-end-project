@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>User Profile Directory</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    // Tailwind config (optional: enable class-based dark mode)
+    tailwind.config = { darkMode: 'class' }
+  </script>
+
+  <style>
+    /* Simple skeleton shimmer */
+    .skeleton {
+      position: relative;
+      overflow: hidden;
+      background: rgb(229 231 235); /* gray-200 */
+    }
+    .dark .skeleton { background: rgb(55 65 81); } /* gray-700 */
+    .skeleton::after {
+      content: "";
+      position: absolute; inset: 0;
+      transform: translateX(-100%);
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,.35), transparent);
+      animation: shimmer 1.2s infinite;
+    }
+    @keyframes shimmer { 100% { transform: translateX(100%); } }
+  </style>
+
+  <script>
+    // Respect system preference on first load, then persist user's choice
+    (function initTheme() {
+      const saved = localStorage.getItem('theme');
+      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      if (saved === 'dark' || (!saved && prefersDark)) {
+        document.documentElement.classList.add('dark');
+      }
+    })();
+  </script>
+</head>
+<body class="h-full bg-gray-50 text-gray-900 dark:bg-gray-900 dark:text-gray-100">
+  <header class="sticky top-0 z-10 backdrop-blur bg-white/70 dark:bg-gray-900/70 border-b border-gray-200 dark:border-gray-800">
+    <div class="max-w-6xl mx-auto px-4 py-4 flex flex-wrap items-center gap-3">
+      <h1 class="text-xl font-semibold">User Profile Directory</h1>
+      <div class="ms-auto flex items-center gap-2">
+        <!-- Dark mode toggle -->
+        <button id="themeToggle" type="button"
+          class="rounded-md border border-gray-300 dark:border-gray-700 px-3 py-1.5 text-sm hover:bg-gray-100 dark:hover:bg-gray-800"
+          aria-pressed="false">
+          Toggle Dark
+        </button>
+        <!-- Refresh -->
+        <button id="refreshBtn" type="button"
+          class="rounded-md border border-gray-300 dark:border-gray-700 px-3 py-1.5 text-sm hover:bg-gray-100 dark:hover:bg-gray-800">
+          Refresh
+        </button>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="max-w-6xl mx-auto px-4 pb-4">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <label class="block">
+          <span class="sr-only">Search by name or username</span>
+          <input id="searchInput" type="search" placeholder="Search name or username…"
+            class="w-full rounded-md border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+        </label>
+
+        <label class="block">
+          <span class="sr-only">Filter by City</span>
+          <select id="cityFilter"
+            class="w-full rounded-md border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="">All Cities</option>
+          </select>
+        </label>
+
+        <label class="block">
+          <span class="sr-only">Filter by Company</span>
+          <select id="companyFilter"
+            class="w-full rounded-md border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="">All Companies</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="mt-2">
+        <button id="clearFilters" class="text-xs underline underline-offset-2 hover:no-underline">
+          Clear filters
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 py-6">
+    <!-- Status area -->
+    <div id="status" class="hidden mb-4"></div>
+
+    <!-- Grid -->
+    <section id="grid"
+      class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+      role="list" aria-label="User cards">
+      <!-- Cards injected here -->
+    </section>
+  </main>
+
+  <template id="cardTemplate">
+    <article class="rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-800 shadow-sm p-4 flex flex-col"
+             role="listitem">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h2 class="font-medium text-base leading-tight name"></h2>
+          <p class="text-xs text-gray-500 dark:text-gray-400 username"></p>
+        </div>
+        <button class="detailsBtn text-xs rounded-md border border-gray-300 dark:border-gray-700 px-2 py-1 hover:bg-gray-100 dark:hover:bg-gray-700"
+                aria-expanded="false">
+          Details
+        </button>
+      </div>
+
+      <dl class="mt-3 space-y-1 text-sm">
+        <div class="flex gap-2">
+          <dt class="text-gray-500 dark:text-gray-400 shrink-0">Email:</dt>
+          <dd class="email truncate"></dd>
+        </div>
+        <div class="flex gap-2">
+          <dt class="text-gray-500 dark:text-gray-400 shrink-0">Company:</dt>
+          <dd class="company truncate"></dd>
+        </div>
+        <div class="flex gap-2">
+          <dt class="text-gray-500 dark:text-gray-400 shrink-0">City:</dt>
+          <dd class="city truncate"></dd>
+        </div>
+      </dl>
+
+      <div class="extra mt-3 hidden border-t border-gray-100 dark:border-gray-700 pt-3 text-sm"
+           id="">
+        <div class="flex gap-2">
+          <span class="text-gray-500 dark:text-gray-400 shrink-0">Phone:</span>
+          <span class="phone truncate"></span>
+        </div>
+        <div class="flex gap-2">
+          <span class="text-gray-500 dark:text-gray-400 shrink-0">Website:</span>
+          <a class="website underline underline-offset-2 hover:no-underline truncate" target="_blank" rel="noreferrer noopener"></a>
+        </div>
+      </div>
+    </article>
+  </template>
+
+  <template id="skeletonTemplate">
+    <div class="rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-800 shadow-sm p-4">
+      <div class="h-4 w-2/3 skeleton rounded"></div>
+      <div class="mt-2 h-3 w-1/3 skeleton rounded"></div>
+      <div class="mt-4 space-y-2">
+        <div class="h-3 w-full skeleton rounded"></div>
+        <div class="h-3 w-5/6 skeleton rounded"></div>
+        <div class="h-3 w-4/6 skeleton rounded"></div>
+      </div>
+      <div class="mt-4 h-8 w-24 skeleton rounded"></div>
+    </div>
+  </template>
+
+  <script>
+    const API_URL = 'https://jsonplaceholder.typicode.com/users';
+
+    const els = {
+      grid: document.getElementById('grid'),
+      status: document.getElementById('status'),
+      search: document.getElementById('searchInput'),
+      city: document.getElementById('cityFilter'),
+      company: document.getElementById('companyFilter'),
+      clear: document.getElementById('clearFilters'),
+      themeToggle: document.getElementById('themeToggle'),
+      refreshBtn: document.getElementById('refreshBtn'),
+      cardTpl: document.getElementById('cardTemplate'),
+      skeletonTpl: document.getElementById('skeletonTemplate'),
+    };
+
+    let allUsers = [];
+    let controller = null;
+
+    // ---------- Utilities ----------
+    const debounce = (fn, ms = 250) => {
+      let t;
+      return (...args) => {
+        clearTimeout(t);
+        t = setTimeout(() => fn.apply(null, args), ms);
+      };
+    };
+
+    function setStatus(type, msg) {
+      const base = "rounded-md px-3 py-2 text-sm";
+      els.status.className = '';
+      if (!msg) { els.status.classList.add('hidden'); return; }
+      els.status.classList.remove('hidden');
+      if (type === 'error') {
+        els.status.className = base + " bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300 border border-red-200 dark:border-red-800";
+      } else if (type === 'info') {
+        els.status.className = base + " bg-indigo-50 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800";
+      } else {
+        els.status.className = base + " bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-100 border border-gray-200 dark:border-gray-700";
+      }
+      els.status.textContent = msg;
+    }
+
+    function renderSkeletons(n = 8) {
+      els.grid.innerHTML = '';
+      const frag = document.createDocumentFragment();
+      for (let i = 0; i < n; i++) {
+        frag.appendChild(els.skeletonTpl.content.firstElementChild.cloneNode(true));
+      }
+      els.grid.appendChild(frag);
+    }
+
+    function populateFilters(users) {
+      const cities = Array.from(new Set(users.map(u => u.address?.city).filter(Boolean))).sort();
+      const companies = Array.from(new Set(users.map(u => u.company?.name).filter(Boolean))).sort();
+
+      // reset
+      els.city.innerHTML = '<option value="">All Cities</option>';
+      els.company.innerHTML = '<option value="">All Companies</option>';
+
+      cities.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c; opt.textContent = c;
+        els.city.appendChild(opt);
+      });
+      companies.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c; opt.textContent = c;
+        els.company.appendChild(opt);
+      });
+    }
+
+    function applyFilters() {
+      const q = els.search.value.trim().toLowerCase();
+      const city = els.city.value;
+      const company = els.company.value;
+
+      let data = allUsers.slice();
+
+      if (q) {
+        data = data.filter(u =>
+          u.name.toLowerCase().includes(q) ||
+          u.username.toLowerCase().includes(q)
+        );
+      }
+      if (city) data = data.filter(u => u.address?.city === city);
+      if (company) data = data.filter(u => u.company?.name === company);
+
+      renderCards(data);
+      if (!data.length) setStatus('info', 'No users match your filters.');
+      else setStatus(null, '');
+    }
+
+    function createCard(user) {
+      const node = els.cardTpl.content.firstElementChild.cloneNode(true);
+      const name = node.querySelector('.name');
+      const username = node.querySelector('.username');
+      const email = node.querySelector('.email');
+      const company = node.querySelector('.company');
+      const city = node.querySelector('.city');
+      const phone = node.querySelector('.phone');
+      const website = node.querySelector('.website');
+      const extra = node.querySelector('.extra');
+      const detailsBtn = node.querySelector('.detailsBtn');
+
+      const detailsId = `extra-${user.id}`;
+      extra.id = detailsId;
+      detailsBtn.setAttribute('aria-controls', detailsId);
+
+      name.textContent = user.name ?? '—';
+      username.textContent = user.username ? `@${user.username}` : '';
+      email.textContent = user.email ?? '—';
+      company.textContent = user.company?.name ?? '—';
+      city.textContent = user.address?.city ?? '—';
+      phone.textContent = user.phone ?? '—';
+      website.textContent = user.website ?? '';
+      if (user.website) website.href = `http://${user.website.replace(/^https?:\/\//,'')}`;
+
+      detailsBtn.addEventListener('click', () => {
+        const isOpen = !extra.classList.contains('hidden');
+        if (isOpen) {
+          extra.classList.add('hidden');
+          detailsBtn.setAttribute('aria-expanded', 'false');
+          detailsBtn.textContent = 'Details';
+        } else {
+          extra.classList.remove('hidden');
+          detailsBtn.setAttribute('aria-expanded', 'true');
+          detailsBtn.textContent = 'Hide';
+        }
+      });
+
+      return node;
+    }
+
+    function renderCards(users) {
+      els.grid.innerHTML = '';
+      const frag = document.createDocumentFragment();
+      users.forEach(u => frag.appendChild(createCard(u)));
+      els.grid.appendChild(frag);
+    }
+
+    async function fetchUsers() {
+      controller?.abort(); // cancel any in-flight request
+      controller = new AbortController();
+
+      setStatus(null, '');
+      renderSkeletons();
+
+      try {
+        const res = await fetch(API_URL, { signal: controller.signal });
+        if (!res.ok) throw new Error(`Request failed: ${res.status}`);
+        const data = await res.json();
+        // Basic sanity check: expect array of 10 users
+        if (!Array.isArray(data)) throw new Error('Unexpected response format.');
+        allUsers = data;
+        populateFilters(allUsers);
+        applyFilters();
+      } catch (err) {
+        if (err.name === 'AbortError') return;
+        els.grid.innerHTML = '';
+        setStatus('error', `Couldn't load users. ${err.message}`);
+        const retry = document.createElement('button');
+        retry.className = 'mt-2 rounded-md border border-gray-300 dark:border-gray-700 px-3 py-1.5 text-sm hover:bg-gray-100 dark:hover:bg-gray-800';
+        retry.textContent = 'Try again';
+        retry.addEventListener('click', fetchUsers);
+        els.status.appendChild(retry);
+      }
+    }
+
+    // ---------- Events ----------
+    const handleSearch = debounce(applyFilters, 200);
+    els.search.addEventListener('input', handleSearch);
+    els.city.addEventListener('change', applyFilters);
+    els.company.addEventListener('change', applyFilters);
+    els.clear.addEventListener('click', () => {
+      els.search.value = '';
+      els.city.value = '';
+      els.company.value = '';
+      applyFilters();
+    });
+
+    els.themeToggle.addEventListener('click', () => {
+      const root = document.documentElement;
+      const isDark = root.classList.toggle('dark');
+      els.themeToggle.setAttribute('aria-pressed', String(isDark));
+      localStorage.setItem('theme', isDark ? 'dark' : 'light');
+    });
+
+    els.refreshBtn.addEventListener('click', fetchUsers);
+
+    // ---------- Init ----------
+    document.addEventListener('DOMContentLoaded', fetchUsers);
+  </script>
+</body>
+</html>
